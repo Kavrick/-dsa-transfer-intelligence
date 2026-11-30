@@ -1,4 +1,6 @@
 
+import PlayerDirectory from "./PlayerDirectory";
+
 const divisions = ["FBS", "FCS", "DII", "DIII", "NAIA", "JUCO"];
 
 export default function Home() {
@@ -62,14 +64,8 @@ export default function Home() {
           competition. Player profiles, performance statistics
           and highlight film in one place.
         </p>
-        <div className="directory-panel">
-          <span>PLAYER DIRECTORY</span>
-          <h3>COMING SOON</h3>
-          <p>
-            Our searchable player database is being developed.
-            Check back soon.
-          </p>
-        </div>
+
+        <PlayerDirectory />
       </section>
 
       <section className="about" id="about">
