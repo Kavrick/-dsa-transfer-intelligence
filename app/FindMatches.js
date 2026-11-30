@@ -87,7 +87,8 @@ export default function FindMatches() {
 
   const inputStyle = {
     width: "100%",
-    padding: "13px",
+    height: "46px",
+    padding: "0 12px",
     background: "#171717",
     color: "white",
     border: "1px solid #444",
@@ -102,7 +103,8 @@ export default function FindMatches() {
     fontSize: "11px",
     letterSpacing: "1px",
     fontWeight: "bold",
-    marginBottom: "8px",
+    marginBottom: "9px",
+    minHeight: "14px",
   };
 
   function handlePositionChange(value) {
@@ -173,9 +175,11 @@ export default function FindMatches() {
           style={{
             display: "grid",
             gridTemplateColumns:
-              "repeat(auto-fit, minmax(180px, 1fr))",
+              "repeat(4, minmax(0, 1fr))",
+            alignItems: "end",
             gap: "18px",
           }}
+          className="match-fields"
         >
           <div>
             <label style={labelStyle}>POSITION</label>
@@ -210,7 +214,9 @@ export default function FindMatches() {
           </div>
 
           <div>
-            <label style={labelStyle}>STATISTICAL PREFERENCE</label>
+            <label style={labelStyle}>
+              STATISTICAL PREFERENCE
+            </label>
             <select
               style={inputStyle}
               value={stat}
@@ -239,6 +245,20 @@ export default function FindMatches() {
             />
           </div>
         </div>
+
+        <style jsx>{`
+          @media (max-width: 900px) {
+            .match-fields {
+              grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            }
+          }
+
+          @media (max-width: 520px) {
+            .match-fields {
+              grid-template-columns: 1fr !important;
+            }
+          }
+        `}</style>
 
         <button
           type="submit"
