@@ -7,6 +7,7 @@ import { supabase } from "../lib/supabase";
 
 export default function PlayerDirectory() {
   const [players, setPlayers] = useState([]);
+  const [schoolLogos, setSchoolLogos] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -22,15 +23,32 @@ export default function PlayerDirectory() {
 
   useEffect(() => {
     async function loadPlayers() {
-      const { data, error } = await supabase
-        .from("public_player_directory")
-        .select("*")
-        .order("last_name", { ascending: true });
+      const [playerResult, logoResult] = await Promise.all([
+        supabase
+          .from("public_player_directory")
+          .select("*")
+          .order("last_name", { ascending: true }),
 
-      if (error) {
-        setError(error.message);
+        supabase
+          .from("school_logos")
+          .select("school_name, logo_url"),
+      ]);
+
+      if (playerResult.error) {
+        setError(playerResult.error.message);
       } else {
-        setPlayers(data || []);
+        setPlayers(playerResult.data || []);
+      }
+
+      if (!logoResult.error && logoResult.data) {
+        const logoMap = {};
+
+        logoResult.data.forEach((item) => {
+          logoMap[item.school_name.trim().toLowerCase()] =
+            item.logo_url;
+        });
+
+        setSchoolLogos(logoMap);
       }
 
       setLoading(false);
@@ -383,92 +401,148 @@ export default function PlayerDirectory() {
                 gap: "18px",
               }}
             >
-              {filteredPlayers.map((player) => (
-                <Link
-                  key={player.id}
-                  href={`/players/${player.id}`}
-                  style={{
-                    display: "block",
-                    color: "inherit",
-                    textDecoration: "none",
-                    background: "#171717",
-                    border: "1px solid #383838",
-                    borderRadius: "8px",
-                    padding: "22px",
-                    transition: "border-color 0.2s",
-                  }}
-                >
-                  <p
+              {filteredPlayers.map((player) => {
+                const logoKey = (player.current_school || "")
+                  .trim()
+                  .toLowerCase();
+
+                const logo = schoolLogos[logoKey];
+
+                return (
+                  <Link
+                    key={player.id}
+                    href={`/players/${player.id}`}
                     style={{
-                      color: "#d4ad61",
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                      letterSpacing: "1px",
+                      display: "block",
+                      color: "inherit",
+                      textDecoration: "none",
+                      background: "#171717",
+                      border: "1px solid #383838",
+                      borderRadius: "8px",
+                      padding: "22px",
+                      transition: "border-color 0.2s",
                     }}
                   >
-                    {player.division || "COLLEGE FOOTBALL"}
-                    {player.position ? ` • ${player.position}` : ""}
-                  </p>
-
-                  <h3 style={{ fontSize: "23px", margin: "12px 0 5px" }}>
-                    {player.first_name} {player.last_name}
-                  </h3>
-
-                  <p style={{ color: "#aaa", marginBottom: "18px" }}>
-                    {player.current_school || "School not listed"}
-                  </p>
-
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "1fr 1fr",
-                      gap: "12px",
-                      fontSize: "13px",
-                    }}
-                  >
-                    <div>
-                      <span style={{ color: "#888" }}>HEIGHT</span>
-                      <p>{player.height || "N/A"}</p>
-                    </div>
-
-                    <div>
-                      <span style={{ color: "#888" }}>WEIGHT</span>
-                      <p>{player.weight || "N/A"}</p>
-                    </div>
-
-                    <div>
-                      <span style={{ color: "#888" }}>GPA</span>
-                      <p>{player.gpa ?? "N/A"}</p>
-                    </div>
-
-                    <div>
-                      <span style={{ color: "#888" }}>ELIGIBILITY</span>
-                      <p>{player.eligibility_years || "N/A"}</p>
-                    </div>
-                  </div>
-
-                  <p
-                    style={{
-                      marginTop: "20px",
-                      color: "#d4ad61",
-                      fontWeight: "bold",
-                      fontSize: "13px",
-                    }}
-                  >
-                    VIEW PLAYER PROFILE →
-                  </p>
-
-                  {player.verification_status === "verified" ? (
-                    <p style={{ color: "#7bc99a", marginTop: "12px" }}>
-                      ✓ VERIFIED PLAYER
+                    <p
+                      style={{
+                        color: "#d4ad61",
+                        fontSize: "12px",
+                        fontWeight: "bold",
+                        letterSpacing: "1px",
+                      }}
+                    >
+                      {player.division || "COLLEGE FOOTBALL"}
+                      {player.position ? ` • ${player.position}` : ""}
                     </p>
-                  ) : (
-                    <p style={{ color: "#aaa", marginTop: "12px", fontSize: "12px" }}>
-                      PLAYER SUBMITTED
+
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "14px",
+                        margin: "15px 0",
+                        minHeight: "64px",
+                      }}
+                    >
+                      {logo ? (
+                        <img
+                          src={logo}
+                          alt={`${player.current_school} logo`}
+                          style={{
+                            width: "64px",
+                            height: "64px",
+                            objectFit: "contain",
+                            background: "#fff",
+                            borderRadius: "6px",
+                            padding: "5px",
+                            flexShrink: 0,
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            width: "64px",
+                            height: "64px",
+                            border: "1px solid #383838",
+                            borderRadius: "6px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            color: "#d4ad61",
+                            fontSize: "20px",
+                            fontWeight: "bold",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {(player.current_school || "C")
+                            .substring(0, 2)
+                            .toUpperCase()}
+                        </div>
+                      )}
+
+                      <div>
+                        <h3 style={{ fontSize: "21px", margin: "0 0 5px" }}>
+                          {player.first_name} {player.last_name}
+                        </h3>
+
+                        <p style={{ color: "#aaa", fontSize: "13px" }}>
+                          {player.current_school || "School not listed"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        gap: "12px",
+                        fontSize: "13px",
+                      }}
+                    >
+                      <div>
+                        <span style={{ color: "#888" }}>HEIGHT</span>
+                        <p>{player.height || "N/A"}</p>
+                      </div>
+
+                      <div>
+                        <span style={{ color: "#888" }}>WEIGHT</span>
+                        <p>{player.weight || "N/A"}</p>
+                      </div>
+
+                      <div>
+                        <span style={{ color: "#888" }}>GPA</span>
+                        <p>{player.gpa ?? "N/A"}</p>
+                      </div>
+
+                      <div>
+                        <span style={{ color: "#888" }}>ELIGIBILITY</span>
+                        <p>{player.eligibility_years || "N/A"}</p>
+                      </div>
+                    </div>
+
+                    <p
+                      style={{
+                        marginTop: "20px",
+                        color: "#d4ad61",
+                        fontWeight: "bold",
+                        fontSize: "13px",
+                      }}
+                    >
+                      VIEW PLAYER PROFILE →
                     </p>
-                  )}
-                </Link>
-              ))}
+
+                    {player.verification_status === "verified" ? (
+                      <p style={{ color: "#7bc99a", marginTop: "12px" }}>
+                        ✓ VERIFIED PLAYER
+                      </p>
+                    ) : (
+                      <p style={{ color: "#aaa", marginTop: "12px", fontSize: "12px" }}>
+                        PLAYER SUBMITTED
+                      </p>
+                    )}
+                  </Link>
+                );
+              })}
             </div>
           )}
         </>
