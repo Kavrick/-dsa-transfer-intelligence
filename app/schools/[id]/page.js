@@ -11,6 +11,7 @@ export default function SchoolProfilePage() {
 
   const [school, setSchool] = useState(null);
   const [logo, setLogo] = useState("");
+  const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -51,11 +52,29 @@ export default function SchoolProfilePage() {
         setLogo(logoData.logo_url);
       }
 
+      const { data: recordData, error: recordError } = await supabase
+        .from("school_season_records")
+        .select("wins, losses, ties, win_percentage, source_name, source_url, updated_at")
+        .eq("school_id", id)
+        .eq("season", 2026)
+        .maybeSingle();
+
+      if (recordError) {
+        setError(recordError.message);
+        setLoading(false);
+        return;
+      }
+
+      setRecord(recordData);
       setLoading(false);
     }
 
     loadSchool();
   }, [id]);
+
+  const recordText = record
+    ? `${record.wins}-${record.losses}${record.ties > 0 ? `-${record.ties}` : ""}`
+    : "Record not yet available";
 
   return (
     <main
@@ -200,7 +219,7 @@ export default function SchoolProfilePage() {
 
               <div
                 style={{
-                  fontSize: "clamp(48px, 9vw, 68px)",
+                  fontSize: "clamp(38px, 8vw, 68px)",
                   fontWeight: "800",
                   letterSpacing: "-2px",
                   lineHeight: 1,
@@ -208,18 +227,46 @@ export default function SchoolProfilePage() {
                   marginBottom: "14px",
                 }}
               >
-                -- --
+                {recordText}
               </div>
 
-              <p
-                style={{
-                  color: "#aaa",
-                  fontSize: "15px",
-                  margin: 0,
-                }}
-              >
-                Win percentage will appear here once season records are connected.
-              </p>
+              {record ? (
+                <>
+                  <p
+                    style={{
+                      color: "#c9a44c",
+                      fontSize: "20px",
+                      fontWeight: "700",
+                      margin: "0 0 12px",
+                    }}
+                  >
+                    {Number(record.win_percentage).toFixed(1)}% Win Percentage
+                  </p>
+
+                  {record.updated_at && (
+                    <p style={{ color: "#777", fontSize: "12px", margin: 0 }}>
+                      Last updated: {new Date(record.updated_at).toLocaleDateString()}
+                    </p>
+                  )}
+
+                  {record.source_url && (
+                    <p style={{ margin: "12px 0 0" }}>
+                      <a
+                        href={record.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: "#c9a44c", fontSize: "13px" }}
+                      >
+                        View record source
+                      </a>
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p style={{ color: "#aaa", fontSize: "15px", margin: 0 }}>
+                  No verified 2026 season record has been entered for this school yet.
+                </p>
+              )}
             </section>
 
             <p
@@ -229,7 +276,7 @@ export default function SchoolProfilePage() {
                 lineHeight: 1.6,
               }}
             >
-              Final season records will include regular-season and postseason
+              Season records should include regular-season and postseason
               games, including conference championships, bowl games, and
               playoff games.
             </p>
