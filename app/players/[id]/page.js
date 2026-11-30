@@ -40,7 +40,7 @@ export default function PlayerProfile() {
         .order("season", { ascending: false });
 
       if (statsError) {
-        setError("Player information loaded, but statistics could not be retrieved.");
+        setError("Statistics could not be retrieved.");
       } else {
         setStats(statsData || []);
       }
@@ -52,6 +52,13 @@ export default function PlayerProfile() {
   }, [playerId]);
 
   const sections = [
+    {
+      title: "PARTICIPATION",
+      fields: [
+        ["Games Played", "games_played"],
+        ["Games Started", "games_started"],
+      ],
+    },
     {
       title: "PASSING",
       fields: [
@@ -65,9 +72,9 @@ export default function PlayerProfile() {
     {
       title: "RUSHING",
       fields: [
+        ["Rushing Attempts", "rushing_attempts"],
         ["Rushing Yards", "rushing_yards"],
         ["Rushing Touchdowns", "rushing_touchdowns"],
-        ["Rushing Attempts", "rushing_attempts"],
       ],
     },
     {
@@ -107,6 +114,47 @@ export default function PlayerProfile() {
     },
   ];
 
+  function getPositionOrder(position) {
+    const pos = (position || "").toUpperCase().trim();
+
+    if (pos === "QB") {
+      return ["PASSING", "RUSHING", "RECEIVING", "PARTICIPATION", "DEFENSE", "SPECIAL TEAMS"];
+    }
+
+    if (pos === "RB") {
+      return ["RUSHING", "RECEIVING", "PARTICIPATION", "PASSING", "DEFENSE", "SPECIAL TEAMS"];
+    }
+
+    if (pos === "WR" || pos === "TE") {
+      return ["RECEIVING", "RUSHING", "PARTICIPATION", "PASSING", "DEFENSE", "SPECIAL TEAMS"];
+    }
+
+    if (["OL", "OT", "OG", "C", "G"].includes(pos)) {
+      return ["PARTICIPATION", "DEFENSE", "RUSHING", "RECEIVING", "PASSING", "SPECIAL TEAMS"];
+    }
+
+    if (["DL", "DT", "DE", "EDGE", "LB", "ILB", "OLB", "CB", "S", "DB", "FS", "SS"].includes(pos)) {
+      return ["DEFENSE", "PARTICIPATION", "RUSHING", "RECEIVING", "PASSING", "SPECIAL TEAMS"];
+    }
+
+    if (pos === "K" || pos === "P") {
+      return ["SPECIAL TEAMS", "PARTICIPATION", "PASSING", "RUSHING", "RECEIVING", "DEFENSE"];
+    }
+
+    if (pos === "LS") {
+      return ["PARTICIPATION", "SPECIAL TEAMS", "DEFENSE", "PASSING", "RUSHING", "RECEIVING"];
+    }
+
+    return [
+      "PARTICIPATION",
+      "PASSING",
+      "RUSHING",
+      "RECEIVING",
+      "DEFENSE",
+      "SPECIAL TEAMS",
+    ];
+  }
+
   const cardStyle = {
     background: "#171717",
     border: "1px solid #383838",
@@ -144,6 +192,8 @@ export default function PlayerProfile() {
       </main>
     );
   }
+
+  const orderedSections = getPositionOrder(player.position);
 
   return (
     <main
@@ -273,10 +323,7 @@ export default function PlayerProfile() {
           </div>
         ) : (
           stats.map((seasonStats) => (
-            <div
-              key={seasonStats.id}
-              style={{ marginBottom: "35px" }}
-            >
+            <div key={seasonStats.id} style={{ marginBottom: "35px" }}>
               <h3
                 style={{
                   color: "#d4ad61",
@@ -294,7 +341,13 @@ export default function PlayerProfile() {
                   gap: "16px",
                 }}
               >
-                {sections.map((section) => {
+                {orderedSections.map((sectionTitle) => {
+                  const section = sections.find(
+                    (item) => item.title === sectionTitle
+                  );
+
+                  if (!section) return null;
+
                   const populatedFields = section.fields.filter(
                     ([, key]) =>
                       seasonStats[key] !== null &&
