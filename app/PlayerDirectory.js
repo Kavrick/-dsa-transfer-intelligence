@@ -14,12 +14,7 @@ export default function PlayerDirectory() {
   const [school, setSchool] = useState("");
   const [division, setDivision] = useState("All Divisions");
   const [position, setPosition] = useState("All Positions");
-  const [verification, setVerification] = useState("All Statuses");
 
-  const [minHeight, setMinHeight] = useState("");
-  const [maxHeight, setMaxHeight] = useState("");
-  const [minWeight, setMinWeight] = useState("");
-  const [maxWeight, setMaxWeight] = useState("");
   const [minGpa, setMinGpa] = useState("");
   const [minEligibility, setMinEligibility] = useState("");
 
@@ -71,21 +66,6 @@ export default function PlayerDirectory() {
     "LS",
   ];
 
-  function getHeightInches(value) {
-    if (!value) return null;
-
-    const text = String(value).trim();
-    const feetAndInches = text.match(/(\d+)\s*['′-]\s*(\d+)/);
-
-    if (feetAndInches) {
-      return Number(feetAndInches[1]) * 12 +
-        Number(feetAndInches[2]);
-    }
-
-    const number = Number(text);
-    return Number.isFinite(number) ? number : null;
-  }
-
   function getNumber(value) {
     if (value === null || value === undefined || value === "") {
       return null;
@@ -121,33 +101,8 @@ export default function PlayerDirectory() {
         player.position === position ||
         player.secondary_position === position;
 
-      const matchesVerification =
-        verification === "All Statuses" ||
-        (verification === "Verified" &&
-          player.verification_status === "verified") ||
-        (verification === "Player Submitted" &&
-          player.verification_status !== "verified");
-
-      const height = getHeightInches(player.height);
-      const weight = getNumber(player.weight);
       const gpa = getNumber(player.gpa);
       const eligibility = getNumber(player.eligibility_years);
-
-      const matchesMinHeight =
-        !minHeight ||
-        (height !== null && height >= Number(minHeight));
-
-      const matchesMaxHeight =
-        !maxHeight ||
-        (height !== null && height <= Number(maxHeight));
-
-      const matchesMinWeight =
-        !minWeight ||
-        (weight !== null && weight >= Number(minWeight));
-
-      const matchesMaxWeight =
-        !maxWeight ||
-        (weight !== null && weight <= Number(maxWeight));
 
       const matchesGpa =
         !minGpa ||
@@ -163,11 +118,6 @@ export default function PlayerDirectory() {
         matchesSchool &&
         matchesDivision &&
         matchesPosition &&
-        matchesVerification &&
-        matchesMinHeight &&
-        matchesMaxHeight &&
-        matchesMinWeight &&
-        matchesMaxWeight &&
         matchesGpa &&
         matchesEligibility
       );
@@ -203,11 +153,6 @@ export default function PlayerDirectory() {
     school,
     division,
     position,
-    verification,
-    minHeight,
-    maxHeight,
-    minWeight,
-    maxWeight,
     minGpa,
     minEligibility,
     sortBy,
@@ -218,11 +163,6 @@ export default function PlayerDirectory() {
     setSchool("");
     setDivision("All Divisions");
     setPosition("All Positions");
-    setVerification("All Statuses");
-    setMinHeight("");
-    setMaxHeight("");
-    setMinWeight("");
-    setMaxWeight("");
     setMinGpa("");
     setMinEligibility("");
     setSortBy("alphabetical");
@@ -322,19 +262,6 @@ export default function PlayerDirectory() {
               ))}
             </select>
           </div>
-
-          <div>
-            <label style={labelStyle}>STATISTICS STATUS</label>
-            <select
-              style={inputStyle}
-              value={verification}
-              onChange={(e) => setVerification(e.target.value)}
-            >
-              <option>All Statuses</option>
-              <option>Verified</option>
-              <option>Player Submitted</option>
-            </select>
-          </div>
         </div>
 
         <div
@@ -353,58 +280,10 @@ export default function PlayerDirectory() {
               marginBottom: "15px",
             }}
           >
-            PLAYER MEASUREMENTS & ACADEMICS
+            ACADEMICS & ELIGIBILITY
           </p>
 
           <div style={filterGrid}>
-            <div>
-              <label style={labelStyle}>MIN HEIGHT (INCHES)</label>
-              <input
-                style={inputStyle}
-                type="number"
-                min="0"
-                placeholder="Example: 70"
-                value={minHeight}
-                onChange={(e) => setMinHeight(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>MAX HEIGHT (INCHES)</label>
-              <input
-                style={inputStyle}
-                type="number"
-                min="0"
-                placeholder="Example: 78"
-                value={maxHeight}
-                onChange={(e) => setMaxHeight(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>MIN WEIGHT (LBS)</label>
-              <input
-                style={inputStyle}
-                type="number"
-                min="0"
-                placeholder="Example: 180"
-                value={minWeight}
-                onChange={(e) => setMinWeight(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>MAX WEIGHT (LBS)</label>
-              <input
-                style={inputStyle}
-                type="number"
-                min="0"
-                placeholder="Example: 250"
-                value={maxWeight}
-                onChange={(e) => setMaxWeight(e.target.value)}
-              />
-            </div>
-
             <div>
               <label style={labelStyle}>MINIMUM GPA</label>
               <input
