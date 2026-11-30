@@ -12,6 +12,7 @@ export default function PlayerProfile() {
 
   const [player, setPlayer] = useState(null);
   const [stats, setStats] = useState([]);
+  const [schoolLogo, setSchoolLogo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -32,6 +33,19 @@ export default function PlayerProfile() {
       }
 
       setPlayer(playerData);
+
+      // Automatically look up the school's logo.
+      if (playerData.current_school) {
+        const { data: logoData } = await supabase
+          .from("school_logos")
+          .select("logo_url")
+          .ilike("school_name", playerData.current_school.trim())
+          .maybeSingle();
+
+        if (logoData?.logo_url) {
+          setSchoolLogo(logoData.logo_url);
+        }
+      }
 
       const { data: statsData, error: statsError } = await supabase
         .from("public_player_stats")
@@ -258,19 +272,64 @@ export default function PlayerProfile() {
           {player.position ? ` • ${player.position}` : ""}
         </p>
 
-        <h1
+        <div
           style={{
-            fontSize: "clamp(32px, 6vw, 54px)",
-            margin: "15px 0 8px",
+            display: "flex",
+            alignItems: "center",
+            gap: "20px",
+            flexWrap: "wrap",
+            marginTop: "15px",
           }}
         >
-          {player.first_name} {player.last_name}
-        </h1>
+          {schoolLogo ? (
+            <img
+              src={schoolLogo}
+              alt={`${player.current_school} logo`}
+              style={{
+                width: "90px",
+                height: "90px",
+                objectFit: "contain",
+                background: "#fff",
+                borderRadius: "8px",
+                padding: "8px",
+              }}
+              onError={() => setSchoolLogo("")}
+            />
+          ) : (
+            <div
+              style={{
+                width: "90px",
+                height: "90px",
+                border: "1px solid #383838",
+                borderRadius: "8px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#d4ad61",
+                fontSize: "26px",
+                fontWeight: "bold",
+              }}
+            >
+              {(player.current_school || "C").substring(0, 2).toUpperCase()}
+            </div>
+          )}
 
-        <p style={{ color: "#aaa", fontSize: "18px" }}>
-          {player.current_school}
-          {player.conference ? ` • ${player.conference}` : ""}
-        </p>
+          <div>
+            <h1
+              style={{
+                fontSize: "clamp(32px, 6vw, 54px)",
+                margin: "0 0 8px",
+              }}
+            >
+              {player.first_name} {player.last_name}
+            </h1>
+
+            <p style={{ color: "#aaa", fontSize: "18px" }}>
+              {player.current_school}
+              {player.conference ? ` • ${player.conference}` : ""}
+            </p>
+          </div>
+        </div>
 
         {player.verification_status === "verified" && (
           <p style={{ color: "#7bc99a", marginTop: "15px" }}>
