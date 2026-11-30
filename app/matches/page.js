@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "../../lib/supabase";
@@ -47,9 +47,27 @@ function getStatValue(stat, stats) {
     );
   }
 
+  if (stat === "Field goal percentage") {
+    if (
+      !stats.field_goals_attempted ||
+      stats.field_goals_attempted === 0
+    ) {
+      return null;
+    }
+
+    return (
+      (Number(stats.field_goals_made || 0) /
+        Number(stats.field_goals_attempted)) * 100
+    );
+  }
+
   const field = statFields[stat];
 
-  if (!field || stats[field] === null || stats[field] === undefined) {
+  if (
+    !field ||
+    stats[field] === null ||
+    stats[field] === undefined
+  ) {
     return null;
   }
 
@@ -59,7 +77,10 @@ function getStatValue(stat, stats) {
 function formatStat(value, stat) {
   if (value === null) return "Not available";
 
-  if (stat === "Completion percentage") {
+  if (
+    stat === "Completion percentage" ||
+    stat === "Field goal percentage"
+  ) {
     return `${value.toFixed(1)}%`;
   }
 
@@ -67,10 +88,12 @@ function formatStat(value, stat) {
     return value.toFixed(1);
   }
 
-  return Number.isInteger(value) ? value : value.toFixed(1);
+  return Number.isInteger(value)
+    ? value
+    : value.toFixed(1);
 }
 
-export default function MatchesPage() {
+function MatchesContent() {
   const searchParams = useSearchParams();
 
   const position = searchParams.get("position") || "QB";
@@ -130,7 +153,9 @@ export default function MatchesPage() {
   const matchingPlayers = players
     .filter((player) => {
       const primary = (player.position || "").toUpperCase();
-      const secondary = (player.secondary_position || "").toUpperCase();
+      const secondary = (
+        player.secondary_position || ""
+      ).toUpperCase();
 
       const matchesPosition =
         primary === position || secondary === position;
@@ -220,7 +245,14 @@ export default function MatchesPage() {
             margin: "25px 0",
           }}
         >
-          {[position, division, stat, minimum ? `Minimum: ${minimum}` : "Any statistical production"].map((item) => (
+          {[
+            position,
+            division,
+            stat,
+            minimum
+              ? `Minimum: ${minimum}`
+              : "Any statistical production",
+          ].map((item) => (
             <span
               key={item}
               style={{
@@ -265,8 +297,8 @@ export default function MatchesPage() {
               >
                 <h3>NO MATCHES FOUND</h3>
                 <p style={{ color: "#aaa", marginTop: "10px" }}>
-                  Try selecting another division or lowering your
-                  statistical requirement.
+                  Try selecting another division or lowering
+                  your statistical requirement.
                 </p>
               </div>
             ) : (
@@ -303,10 +335,17 @@ export default function MatchesPage() {
                           letterSpacing: "1px",
                         }}
                       >
-                        {player.division || "COLLEGE FOOTBALL"} • {player.position}
+                        {player.division || "COLLEGE FOOTBALL"}
+                        {" • "}
+                        {player.position}
                       </p>
 
-                      <h3 style={{ fontSize: "22px", margin: "12px 0 5px" }}>
+                      <h3
+                        style={{
+                          fontSize: "22px",
+                          margin: "12px 0 5px",
+                        }}
+                      >
                         {player.first_name} {player.last_name}
                       </h3>
 
@@ -337,7 +376,13 @@ export default function MatchesPage() {
                         </p>
 
                         {playerStats && (
-                          <p style={{ color: "#888", fontSize: "11px", marginTop: "8px" }}>
+                          <p
+                            style={{
+                              color: "#888",
+                              fontSize: "11px",
+                              marginTop: "8px",
+                            }}
+                          >
                             {playerStats.season} SEASON
                           </p>
                         )}
@@ -362,5 +407,25 @@ export default function MatchesPage() {
         )}
       </div>
     </main>
+  );
+}
+
+export default function MatchesPage() {
+  return (
+    <Suspense
+      fallback={
+        <main
+          style={{
+            background: "#101010",
+            color: "white",
+            padding: "45px 6%",
+          }}
+        >
+          Loading matching players...
+        </main>
+      }
+    >
+      <MatchesContent />
+    </Suspense>
   );
 }
