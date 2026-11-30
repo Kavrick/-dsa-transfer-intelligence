@@ -1,5 +1,6 @@
 
 import PlayerDirectory from "./PlayerDirectory";
+import FindMatches from "./FindMatches";
 
 const divisions = ["FBS", "FCS", "DII", "DIII", "NAIA", "JUCO"];
 
@@ -12,6 +13,7 @@ export default function Home() {
           <span>ATHLETE PARTNERS</span>
         </a>
         <div className="navlinks">
+          <a href="#matches">FIND MATCHES</a>
           <a href="#directory">PLAYER DIRECTORY</a>
           <a href="#about">ABOUT</a>
           <a href="https://tally.so/r/BE7YKY" className="navbutton">
@@ -33,8 +35,8 @@ export default function Home() {
             across every level of the game.
           </p>
           <div className="hero-actions">
-            <a href="#directory" className="primary-button">
-              EXPLORE PLAYERS →
+            <a href="#matches" className="primary-button">
+              FIND YOUR MATCHES →
             </a>
             <a href="https://tally.so/r/BE7YKY" className="secondary-button">
               SUBMIT YOUR PROFILE
@@ -54,6 +56,11 @@ export default function Home() {
             <span key={division}>{division}</span>
           ))}
         </div>
+      </section>
+
+      <section className="directory" id="matches">
+        <p className="eyebrow">THE KAVRICK MATCHING NETWORK</p>
+        <FindMatches />
       </section>
 
       <section className="directory" id="directory">
