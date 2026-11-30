@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { supabase } from "../lib/supabase";
 
 export default function PlayerDirectory() {
@@ -147,13 +148,18 @@ export default function PlayerDirectory() {
               }}
             >
               {filteredPlayers.map((player) => (
-                <div
+                <Link
                   key={player.id}
+                  href={`/players/${player.id}`}
                   style={{
+                    display: "block",
+                    color: "inherit",
+                    textDecoration: "none",
                     background: "#171717",
                     border: "1px solid #383838",
                     borderRadius: "8px",
                     padding: "22px",
+                    transition: "border-color 0.2s",
                   }}
                 >
                   <p
@@ -207,29 +213,23 @@ export default function PlayerDirectory() {
                     </div>
                   </div>
 
-                  {player.film_url && (
-                    <a
-                      href={player.film_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        display: "inline-block",
-                        marginTop: "20px",
-                        color: "#d4ad61",
-                        fontWeight: "bold",
-                        textDecoration: "none",
-                      }}
-                    >
-                      WATCH HIGHLIGHT FILM →
-                    </a>
-                  )}
+                  <p
+                    style={{
+                      marginTop: "20px",
+                      color: "#d4ad61",
+                      fontWeight: "bold",
+                      fontSize: "13px",
+                    }}
+                  >
+                    VIEW PLAYER PROFILE →
+                  </p>
 
                   {player.verification_status === "verified" && (
                     <p style={{ color: "#7bc99a", marginTop: "12px" }}>
                       ✓ VERIFIED PLAYER
                     </p>
                   )}
-                </div>
+                </Link>
               ))}
             </div>
           )}
