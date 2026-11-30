@@ -15,6 +15,7 @@ export default function Home() {
         <div className="navlinks">
           <a href="#matches">FIND MATCHES</a>
           <a href="#directory">PLAYER DIRECTORY</a>
+          <a href="/schools">SCHOOLS</a>
           <a href="#about">ABOUT</a>
           <a href="https://tally.so/r/BE7YKY" className="navbutton">
             SUBMIT YOUR PROFILE
