@@ -106,7 +106,8 @@ export default function SchoolsPage() {
     const logo = logos[school.school_name.trim().toLowerCase()];
 
     return (
-      <div
+      <a
+        href={`/schools/${school.id}`}
         style={{
           display: "flex",
           alignItems: "center",
@@ -116,6 +117,10 @@ export default function SchoolsPage() {
           border: "1px solid #292929",
           borderRadius: "8px",
           minWidth: 0,
+          textDecoration: "none",
+          color: "inherit",
+          cursor: "pointer",
+          transition: "border-color 0.2s ease",
         }}
       >
         <div
@@ -154,7 +159,7 @@ export default function SchoolsPage() {
           )}
         </div>
 
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
           <div
             style={{
               fontWeight: "700",
@@ -177,7 +182,18 @@ export default function SchoolsPage() {
             </div>
           )}
         </div>
-      </div>
+
+        <div
+          style={{
+            color: "#c9a44c",
+            fontSize: "20px",
+            fontWeight: "700",
+            flexShrink: 0,
+          }}
+        >
+          →
+        </div>
+      </a>
     );
   }
 
