@@ -182,17 +182,6 @@ export default function SchoolsPage() {
             </div>
           )}
         </div>
-
-        <div
-          style={{
-            color: "#c9a44c",
-            fontSize: "20px",
-            fontWeight: "700",
-            flexShrink: 0,
-          }}
-        >
-          →
-        </div>
       </a>
     );
   }
