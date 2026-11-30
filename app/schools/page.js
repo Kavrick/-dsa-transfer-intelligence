@@ -6,6 +6,8 @@ import { supabase } from "../../lib/supabase";
 
 const divisions = ["All", "FBS", "FCS", "DII", "DIII", "NAIA", "JUCO"];
 
+const divisionOrder = ["FBS", "FCS", "DII", "DIII", "NAIA", "JUCO"];
+
 export default function SchoolsPage() {
   const [schools, setSchools] = useState([]);
   const [logos, setLogos] = useState({});
@@ -36,6 +38,7 @@ export default function SchoolsPage() {
       }
 
       const logoMap = {};
+
       (logoResult.data || []).forEach((logo) => {
         logoMap[logo.school_name.trim().toLowerCase()] = logo.logo_url;
       });
@@ -69,6 +72,114 @@ export default function SchoolsPage() {
     division: item,
     count: schools.filter((school) => school.division === item).length,
   }));
+
+  const groupedSchools = useMemo(() => {
+    const groups = {};
+
+    filteredSchools.forEach((school) => {
+      const conference = school.conference || "Conference not listed";
+      const key = `${school.division}|||${conference}`;
+
+      if (!groups[key]) {
+        groups[key] = {
+          division: school.division,
+          conference,
+          schools: [],
+        };
+      }
+
+      groups[key].schools.push(school);
+    });
+
+    return Object.values(groups).sort((a, b) => {
+      const divisionDifference =
+        divisionOrder.indexOf(a.division) -
+        divisionOrder.indexOf(b.division);
+
+      if (divisionDifference !== 0) return divisionDifference;
+
+      return a.conference.localeCompare(b.conference);
+    });
+  }, [filteredSchools]);
+
+  function SchoolCard({ school }) {
+    const logo = logos[school.school_name.trim().toLowerCase()];
+
+    return (
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "14px",
+          padding: "17px",
+          background: "#151515",
+          border: "1px solid #292929",
+          borderRadius: "8px",
+          minWidth: 0,
+        }}
+      >
+        <div
+          style={{
+            width: "48px",
+            height: "48px",
+            flexShrink: 0,
+            borderRadius: "6px",
+            background: "#222",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            overflow: "hidden",
+            color: "#c9a44c",
+            fontWeight: "700",
+            fontSize: "13px",
+          }}
+        >
+          {logo ? (
+            <img
+              src={logo}
+              alt={`${school.school_name} logo`}
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "contain",
+              }}
+            />
+          ) : (
+            school.school_name
+              .split(" ")
+              .slice(0, 2)
+              .map((word) => word[0])
+              .join("")
+              .toUpperCase()
+          )}
+        </div>
+
+        <div style={{ minWidth: 0 }}>
+          <div
+            style={{
+              fontWeight: "700",
+              fontSize: "15px",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {school.school_name}
+          </div>
+
+          {school.location && (
+            <div
+              style={{
+                color: "#888",
+                fontSize: "12px",
+                marginTop: "5px",
+              }}
+            >
+              {school.location}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <main
@@ -122,6 +233,7 @@ export default function SchoolsPage() {
               <div style={{ color: "#aaa", fontSize: "13px" }}>
                 {item.division}
               </div>
+
               <div
                 style={{
                   fontSize: "25px",
@@ -131,6 +243,7 @@ export default function SchoolsPage() {
               >
                 {item.count}
               </div>
+
               <div style={{ color: "#777", fontSize: "11px" }}>
                 Schools listed
               </div>
@@ -192,13 +305,14 @@ export default function SchoolsPage() {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            marginBottom: "18px",
+            marginBottom: "24px",
             gap: "12px",
           }}
         >
           <h2 style={{ fontSize: "20px", margin: 0 }}>
             Football Programs
           </h2>
+
           <span style={{ color: "#aaa", fontSize: "13px" }}>
             {filteredSchools.length} schools
           </span>
@@ -220,105 +334,71 @@ export default function SchoolsPage() {
           </p>
         )}
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
-            gap: "12px",
-          }}
-        >
-          {filteredSchools.map((school) => {
-            const logo =
-              logos[school.school_name.trim().toLowerCase()];
-
-            return (
+        {!loading &&
+          !error &&
+          groupedSchools.map((group) => (
+            <section
+              key={`${group.division}-${group.conference}`}
+              style={{ marginBottom: "38px" }}
+            >
               <div
-                key={school.id}
                 style={{
                   display: "flex",
+                  justifyContent: "space-between",
                   alignItems: "center",
-                  gap: "14px",
-                  padding: "17px",
-                  background: "#151515",
-                  border: "1px solid #292929",
-                  borderRadius: "8px",
-                  minWidth: 0,
+                  gap: "12px",
+                  borderBottom: "1px solid #383838",
+                  paddingBottom: "12px",
+                  marginBottom: "16px",
                 }}
               >
-                <div
-                  style={{
-                    width: "48px",
-                    height: "48px",
-                    flexShrink: 0,
-                    borderRadius: "6px",
-                    background: "#222",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    overflow: "hidden",
-                    color: "#c9a44c",
-                    fontWeight: "700",
-                    fontSize: "13px",
-                  }}
-                >
-                  {logo ? (
-                    <img
-                      src={logo}
-                      alt={`${school.school_name} logo`}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "contain",
-                      }}
-                    />
-                  ) : (
-                    school.school_name
-                      .split(" ")
-                      .slice(0, 2)
-                      .map((word) => word[0])
-                      .join("")
-                      .toUpperCase()
-                  )}
-                </div>
-
-                <div style={{ minWidth: 0 }}>
-                  <div
-                    style={{
-                      fontWeight: "700",
-                      fontSize: "15px",
-                      overflowWrap: "anywhere",
-                    }}
-                  >
-                    {school.school_name}
-                  </div>
+                <div>
                   <div
                     style={{
                       color: "#c9a44c",
-                      fontSize: "12px",
-                      marginTop: "5px",
+                      fontSize: "11px",
+                      fontWeight: "700",
+                      letterSpacing: "2px",
+                      marginBottom: "5px",
                     }}
                   >
-                    {school.division}
-                    {school.conference
-                      ? ` · ${school.conference}`
-                      : ""}
+                    {group.division}
                   </div>
-                  {school.location && (
-                    <div
-                      style={{
-                        color: "#888",
-                        fontSize: "12px",
-                        marginTop: "4px",
-                      }}
-                    >
-                      {school.location}
-                    </div>
-                  )}
+
+                  <h3 style={{ fontSize: "21px", margin: 0 }}>
+                    {group.conference}
+                  </h3>
                 </div>
+
+                <span
+                  style={{
+                    color: "#aaa",
+                    fontSize: "12px",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {group.schools.length} schools
+                </span>
               </div>
-            );
-          })}
-        </div>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns:
+                    "repeat(auto-fill, minmax(250px, 1fr))",
+                  gap: "12px",
+                }}
+              >
+                {group.schools
+                  .sort((a, b) =>
+                    a.school_name.localeCompare(b.school_name)
+                  )
+                  .map((school) => (
+                    <SchoolCard key={school.id} school={school} />
+                  ))}
+              </div>
+            </section>
+          ))}
       </div>
     </main>
   );
