@@ -191,6 +191,21 @@ export default function SchoolsPage() {
       }}
     >
       <div style={{ maxWidth: "1150px", margin: "0 auto" }}>
+        <a
+          href="/"
+          style={{
+            display: "inline-block",
+            color: "#c9a44c",
+            textDecoration: "none",
+            fontSize: "13px",
+            fontWeight: "700",
+            letterSpacing: "1px",
+            marginBottom: "24px",
+          }}
+        >
+          ← BACK TO HOME
+        </a>
+
         <div style={{ marginBottom: "36px" }}>
           <p
             style={{
