@@ -531,13 +531,9 @@ export default function PlayerDirectory() {
                       VIEW PLAYER PROFILE →
                     </p>
 
-                    {player.verification_status === "verified" ? (
+                    {player.verification_status === "verified" && (
                       <p style={{ color: "#7bc99a", marginTop: "12px" }}>
                         ✓ VERIFIED PLAYER
-                      </p>
-                    ) : (
-                      <p style={{ color: "#aaa", marginTop: "12px", fontSize: "12px" }}>
-                        PLAYER SUBMITTED
                       </p>
                     )}
                   </Link>
