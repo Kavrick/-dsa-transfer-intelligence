@@ -353,7 +353,6 @@ export default function PlayerProfile() {
           {[
             ["HEIGHT", player.height],
             ["WEIGHT", player.weight],
-            ["CLASS", player.class_year],
             ["ELIGIBILITY", player.eligibility_years],
             ["GPA", player.gpa],
           ].map(([label, value]) => (
