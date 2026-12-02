@@ -6,6 +6,35 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 
+function normalizeSchoolName(name) {
+  return (name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+(college|university)$/i, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function getLogoSource(logoUrl) {
+  if (!logoUrl) return "";
+
+  try {
+    const parsedUrl = new URL(logoUrl);
+
+    if (parsedUrl.hostname === "ncaa-api.henrygd.me") {
+      const slug = parsedUrl.pathname
+        .split("/")
+        .pop()
+        .replace(/\.svg$/i, "");
+
+      return `/api/logo?slug=${encodeURIComponent(slug)}`;
+    }
+
+    return logoUrl;
+  } catch {
+    return logoUrl;
+  }
+}
+
 export default function PlayerProfile() {
   const params = useParams();
   const playerId = params.id;
@@ -34,16 +63,26 @@ export default function PlayerProfile() {
 
       setPlayer(playerData);
 
-      // Automatically look up the school's logo.
+      // Look up the school's logo, allowing for names such as
+      // "Gettysburg College" matching the logo record "Gettysburg".
       if (playerData.current_school) {
-        const { data: logoData } = await supabase
+        const { data: logoRows, error: logoError } = await supabase
           .from("school_logos")
-          .select("logo_url")
-          .ilike("school_name", playerData.current_school.trim())
-          .maybeSingle();
+          .select("school_name, logo_url");
 
-        if (logoData?.logo_url) {
-          setSchoolLogo(logoData.logo_url);
+        if (!logoError && logoRows) {
+          const playerSchool = normalizeSchoolName(
+            playerData.current_school
+          );
+
+          const matchingLogo = logoRows.find(
+            (logo) =>
+              normalizeSchoolName(logo.school_name) === playerSchool
+          );
+
+          if (matchingLogo?.logo_url) {
+            setSchoolLogo(getLogoSource(matchingLogo.logo_url));
+          }
         }
       }
 
