@@ -49,7 +49,24 @@ export default function SchoolProfilePage() {
         .maybeSingle();
 
       if (logoData?.logo_url) {
-        setLogo(logoData.logo_url);
+        const originalLogo = logoData.logo_url;
+
+        try {
+          const parsedUrl = new URL(originalLogo);
+
+          if (parsedUrl.hostname === "ncaa-api.henrygd.me") {
+            const slug = parsedUrl.pathname
+              .split("/")
+              .pop()
+              .replace(/\.svg$/i, "");
+
+            setLogo(`/api/logo?slug=${encodeURIComponent(slug)}`);
+          } else {
+            setLogo(originalLogo);
+          }
+        } catch {
+          setLogo(originalLogo);
+        }
       }
 
       const { data: recordData, error: recordError } = await supabase
