@@ -105,14 +105,28 @@ export default function SchoolsPage() {
   function SchoolCard({ school }) {
     const logo = logos[school.school_name.trim().toLowerCase()];
 
-    // Convert the stored NCAA logo URL into a Kavrick proxy URL.
-    const logoSlug = logo
-      ? logo.split("/").pop().replace(/\.svg$/i, "")
-      : null;
+    // Use the Kavrick proxy only for NCAA-hosted logos.
+    // Preserve original URLs from all other image providers.
+    const logoSrc = (() => {
+      if (!logo) return null;
 
-    const logoSrc = logoSlug
-      ? `/api/logo?slug=${encodeURIComponent(logoSlug)}`
-      : null;
+      try {
+        const parsedUrl = new URL(logo);
+
+        if (parsedUrl.hostname === "ncaa-api.henrygd.me") {
+          const slug = parsedUrl.pathname
+            .split("/")
+            .pop()
+            .replace(/\.svg$/i, "");
+
+          return `/api/logo?slug=${encodeURIComponent(slug)}`;
+        }
+
+        return logo;
+      } catch {
+        return logo;
+      }
+    })();
 
     return (
       <a
