@@ -5,6 +5,35 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../lib/supabase";
 
+function normalizeSchoolName(name) {
+  return (name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+(college|university)$/i, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function getLogoSource(logoUrl) {
+  if (!logoUrl) return "";
+
+  try {
+    const parsedUrl = new URL(logoUrl);
+
+    if (parsedUrl.hostname === "ncaa-api.henrygd.me") {
+      const slug = parsedUrl.pathname
+        .split("/")
+        .pop()
+        .replace(/\.svg$/i, "");
+
+      return `/api/logo?slug=${encodeURIComponent(slug)}`;
+    }
+
+    return logoUrl;
+  } catch {
+    return logoUrl;
+  }
+}
+
 export default function PlayerDirectory() {
   const [players, setPlayers] = useState([]);
   const [schoolLogos, setSchoolLogos] = useState({});
@@ -44,8 +73,8 @@ export default function PlayerDirectory() {
         const logoMap = {};
 
         logoResult.data.forEach((item) => {
-          logoMap[item.school_name.trim().toLowerCase()] =
-            item.logo_url;
+          logoMap[normalizeSchoolName(item.school_name)] =
+            getLogoSource(item.logo_url);
         });
 
         setSchoolLogos(logoMap);
@@ -402,9 +431,9 @@ export default function PlayerDirectory() {
               }}
             >
               {filteredPlayers.map((player) => {
-                const logoKey = (player.current_school || "")
-                  .trim()
-                  .toLowerCase();
+                const logoKey = normalizeSchoolName(
+                  player.current_school
+                );
 
                 const logo = schoolLogos[logoKey];
 
