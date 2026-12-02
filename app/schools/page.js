@@ -105,6 +105,15 @@ export default function SchoolsPage() {
   function SchoolCard({ school }) {
     const logo = logos[school.school_name.trim().toLowerCase()];
 
+    // Convert the stored NCAA logo URL into a Kavrick proxy URL.
+    const logoSlug = logo
+      ? logo.split("/").pop().replace(/\.svg$/i, "")
+      : null;
+
+    const logoSrc = logoSlug
+      ? `/api/logo?slug=${encodeURIComponent(logoSlug)}`
+      : null;
+
     return (
       <a
         href={`/schools/${school.id}`}
@@ -139,11 +148,10 @@ export default function SchoolsPage() {
             fontSize: "13px",
           }}
         >
-          {logo ? (
+          {logoSrc ? (
             <img
-              src={logo}
+              src={logoSrc}
               alt={`${school.school_name} logo`}
-              referrerPolicy="no-referrer"
               style={{
                 width: "100%",
                 height: "100%",
