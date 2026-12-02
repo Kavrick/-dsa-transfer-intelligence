@@ -6,203 +6,156 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 
-export default function PlayerProfile() {
-  const params = useParams();
-  const playerId = params.id;
+function normalizeSchoolName(name) {
+  return (name || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+(college|university)$/i, "")
+    .replace(/[^a-z0-9]/g, "");
+}
 
-  const [player, setPlayer] = useState(null);
-  const [stats, setStats] = useState([]);
+function getLogoSource(logoUrl) {
+  if (!logoUrl) return "";
+
+  try {
+    const parsedUrl = new URL(logoUrl);
+
+    if (parsedUrl.hostname === "ncaa-api.henrygd.me") {
+      const slug = parsedUrl.pathname
+        .split("/")
+        .pop()
+        .replace(/\.svg$/i, "");
+
+      return `/api/logo?slug=${encodeURIComponent(slug)}`;
+    }
+
+    return logoUrl;
+  } catch {
+    return logoUrl;
+  }
+}
+
+export default function SchoolProfile() {
+  const params = useParams();
+  const schoolId = params.id;
+
+  const [school, setSchool] = useState(null);
+  const [players, setPlayers] = useState([]);
   const [schoolLogo, setSchoolLogo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [playerError, setPlayerError] = useState("");
 
   useEffect(() => {
-    if (!playerId) return;
+    if (!schoolId) return;
 
-    async function loadProfile() {
-      const { data: playerData, error: playerError } = await supabase
-        .from("public_player_directory")
-        .select("*")
-        .eq("id", playerId)
-        .single();
+    async function loadSchoolProfile() {
+      setLoading(true);
+      setError("");
+      setPlayerError("");
 
-      if (playerError || !playerData) {
-        setError("Player profile could not be found.");
+      // Retrieve the school.
+      const { data: schoolData, error: schoolFetchError } =
+        await supabase
+          .from("public_school_directory")
+          .select("id, school_name, division, conference, location")
+          .eq("id", schoolId)
+          .single();
+
+      if (schoolFetchError || !schoolData) {
+        setError("School profile could not be found.");
         setLoading(false);
         return;
       }
 
-      setPlayer(playerData);
+      setSchool(schoolData);
 
-      // Look up the school's logo, including common school-name variations.
-      if (playerData.current_school) {
-        const schoolName = playerData.current_school.trim();
+      // Retrieve the school's logo and all player records.
+      const [logoResult, playerResult] = await Promise.all([
+        supabase
+          .from("school_logos")
+          .select("school_name, logo_url"),
 
-        const schoolNameVariations = [
-          schoolName,
-          schoolName.replace(/\s+College$/i, ""),
-          schoolName.replace(/\s+University$/i, ""),
-        ];
+        supabase
+          .from("public_player_directory")
+          .select("*")
+          .order("last_name", { ascending: true }),
+      ]);
 
-        let logoData = null;
+      // Match the school logo, allowing common name variations.
+      if (!logoResult.error && logoResult.data) {
+        const schoolKey = normalizeSchoolName(
+          schoolData.school_name
+        );
 
-        for (const name of schoolNameVariations) {
-          const { data } = await supabase
-            .from("school_logos")
-            .select("logo_url")
-            .ilike("school_name", name)
-            .maybeSingle();
+        const matchingLogo = logoResult.data.find(
+          (logo) =>
+            normalizeSchoolName(logo.school_name) === schoolKey
+        );
 
-          if (data?.logo_url) {
-            logoData = data;
-            break;
-          }
-        }
-
-        if (logoData?.logo_url) {
-          const originalLogo = logoData.logo_url;
-
-          try {
-            const parsedUrl = new URL(originalLogo);
-
-            if (parsedUrl.hostname === "ncaa-api.henrygd.me") {
-              const slug = parsedUrl.pathname
-                .split("/")
-                .pop()
-                .replace(/\.svg$/i, "");
-
-              setSchoolLogo(
-                `/api/logo?slug=${encodeURIComponent(slug)}`
-              );
-            } else {
-              setSchoolLogo(originalLogo);
-            }
-          } catch {
-            setSchoolLogo(originalLogo);
-          }
+        if (matchingLogo?.logo_url) {
+          setSchoolLogo(getLogoSource(matchingLogo.logo_url));
         }
       }
 
-      const { data: statsData, error: statsError } = await supabase
-        .from("public_player_stats")
-        .select("*")
-        .eq("player_id", playerId)
-        .order("season", { ascending: false });
-
-      if (statsError) {
-        setError("Statistics could not be retrieved.");
+      // Every player in the directory is treated as a portal player.
+      // Only show players whose current school matches this school.
+      if (playerResult.error) {
+        setPlayerError("Could not retrieve this school's players.");
       } else {
-        setStats(statsData || []);
+        const schoolKey = normalizeSchoolName(
+          schoolData.school_name
+        );
+
+        const schoolPlayers = (playerResult.data || []).filter(
+          (player) =>
+            normalizeSchoolName(player.current_school) === schoolKey
+        );
+
+        setPlayers(schoolPlayers);
       }
 
       setLoading(false);
     }
 
-    loadProfile();
-  }, [playerId]);
+    loadSchoolProfile();
+  }, [schoolId]);
 
-  const sections = [
-    {
-      title: "PARTICIPATION",
-      fields: [
-        ["Games Played", "games_played"],
-        ["Games Started", "games_started"],
-      ],
-    },
-    {
-      title: "PASSING",
-      fields: [
-        ["Passing Yards", "passing_yards"],
-        ["Passing Touchdowns", "passing_touchdowns"],
-        ["Completions", "completions"],
-        ["Pass Attempts", "pass_attempts"],
-        ["Interceptions Thrown", "interceptions_thrown"],
-      ],
-    },
-    {
-      title: "RUSHING",
-      fields: [
-        ["Rushing Attempts", "rushing_attempts"],
-        ["Rushing Yards", "rushing_yards"],
-        ["Rushing Touchdowns", "rushing_touchdowns"],
-      ],
-    },
-    {
-      title: "RECEIVING",
-      fields: [
-        ["Receptions", "receptions"],
-        ["Receiving Yards", "receiving_yards"],
-        ["Receiving Touchdowns", "receiving_touchdowns"],
-      ],
-    },
-    {
-      title: "DEFENSE",
-      fields: [
-        ["Total Tackles", "total_tackles"],
-        ["Solo Tackles", "solo_tackles"],
-        ["Tackles for Loss", "tackles_for_loss"],
-        ["Sacks", "sacks"],
-        ["Interceptions", "interceptions"],
-        ["Pass Breakups", "pass_breakups"],
-        ["Forced Fumbles", "forced_fumbles"],
-        ["Fumble Recoveries", "fumble_recoveries"],
-      ],
-    },
-    {
-      title: "SPECIAL TEAMS",
-      fields: [
-        ["Field Goals Made", "field_goals_made"],
-        ["Field Goals Attempted", "field_goals_attempted"],
-        ["Longest Field Goal", "longest_field_goal"],
-        ["Extra Points Made", "extra_points_made"],
-        ["Extra Point Attempts", "extra_point_attempts"],
-        ["Punts", "punts"],
-        ["Total Punt Yards", "punt_yards"],
-        ["Average Punt Yards", "average_punt_yards"],
-        ["Longest Punt", "longest_punt"],
-      ],
-    },
-  ];
+  if (loading) {
+    return (
+      <main
+        style={{
+          minHeight: "100vh",
+          background: "#0d0d0d",
+          color: "white",
+          padding: "80px 8%",
+        }}
+      >
+        Loading school profile...
+      </main>
+    );
+  }
 
-  function getPositionOrder(position) {
-    const pos = (position || "").toUpperCase().trim();
+  if (error || !school) {
+    return (
+      <main
+        style={{
+          minHeight: "100vh",
+          background: "#0d0d0d",
+          color: "white",
+          padding: "80px 8%",
+        }}
+      >
+        <p>{error || "School profile could not be found."}</p>
 
-    if (pos === "QB") {
-      return ["PASSING", "RUSHING", "RECEIVING", "PARTICIPATION", "DEFENSE", "SPECIAL TEAMS"];
-    }
-
-    if (pos === "RB") {
-      return ["RUSHING", "RECEIVING", "PARTICIPATION", "PASSING", "DEFENSE", "SPECIAL TEAMS"];
-    }
-
-    if (pos === "WR" || pos === "TE") {
-      return ["RECEIVING", "RUSHING", "PARTICIPATION", "PASSING", "DEFENSE", "SPECIAL TEAMS"];
-    }
-
-    if (["OL", "OT", "OG", "C", "G"].includes(pos)) {
-      return ["PARTICIPATION", "DEFENSE", "RUSHING", "RECEIVING", "PASSING", "SPECIAL TEAMS"];
-    }
-
-    if (["DL", "DT", "DE", "EDGE", "LB", "ILB", "OLB", "CB", "S", "DB", "FS", "SS"].includes(pos)) {
-      return ["DEFENSE", "PARTICIPATION", "RUSHING", "RECEIVING", "PASSING", "SPECIAL TEAMS"];
-    }
-
-    if (pos === "K" || pos === "P") {
-      return ["SPECIAL TEAMS", "PARTICIPATION", "PASSING", "RUSHING", "RECEIVING", "DEFENSE"];
-    }
-
-    if (pos === "LS") {
-      return ["PARTICIPATION", "SPECIAL TEAMS", "DEFENSE", "PASSING", "RUSHING", "RECEIVING"];
-    }
-
-    return [
-      "PARTICIPATION",
-      "PASSING",
-      "RUSHING",
-      "RECEIVING",
-      "DEFENSE",
-      "SPECIAL TEAMS",
-    ];
+        <Link
+          href="/schools"
+          style={{ color: "#d4ad61" }}
+        >
+          ← Back to School Directory
+        </Link>
+      </main>
+    );
   }
 
   const cardStyle = {
@@ -211,39 +164,6 @@ export default function PlayerProfile() {
     borderRadius: "8px",
     padding: "22px",
   };
-
-  const labelStyle = {
-    color: "#888",
-    fontSize: "12px",
-    letterSpacing: "1px",
-  };
-
-  const valueStyle = {
-    fontSize: "17px",
-    fontWeight: "bold",
-    marginTop: "6px",
-  };
-
-  if (loading) {
-    return (
-      <main style={{ padding: "80px 8%", color: "white" }}>
-        Loading player profile...
-      </main>
-    );
-  }
-
-  if (error && !player) {
-    return (
-      <main style={{ padding: "80px 8%", color: "white" }}>
-        <p>{error}</p>
-        <Link href="/#directory" style={{ color: "#d4ad61" }}>
-          ← Back to Player Directory
-        </Link>
-      </main>
-    );
-  }
-
-  const orderedSections = getPositionOrder(player.position);
 
   return (
     <main
@@ -290,7 +210,7 @@ export default function PlayerProfile() {
         </Link>
 
         <Link
-          href="/#directory"
+          href="/schools"
           style={{
             color: "#d4ad61",
             textDecoration: "none",
@@ -298,238 +218,307 @@ export default function PlayerProfile() {
             fontWeight: "bold",
           }}
         >
-          ← PLAYER DIRECTORY
+          ← SCHOOL DIRECTORY
         </Link>
       </nav>
 
-      <section style={{ marginBottom: "45px" }}>
-        <p style={labelStyle}>
-          {player.division || "COLLEGE FOOTBALL"}
-          {player.position ? ` • ${player.position}` : ""}
+      {/* SCHOOL HEADER */}
+      <section style={{ marginBottom: "50px" }}>
+        <p
+          style={{
+            color: "#d4ad61",
+            fontSize: "12px",
+            fontWeight: "bold",
+            letterSpacing: "2px",
+          }}
+        >
+          {school.division || "COLLEGE FOOTBALL"}
+          {school.conference ? ` • ${school.conference}` : ""}
         </p>
 
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "20px",
+            gap: "22px",
             flexWrap: "wrap",
-            marginTop: "15px",
+            marginTop: "18px",
           }}
         >
           {schoolLogo ? (
             <img
               src={schoolLogo}
-              alt={`${player.current_school} logo`}
+              alt={`${school.school_name} logo`}
               style={{
-                width: "90px",
-                height: "90px",
+                width: "105px",
+                height: "105px",
                 objectFit: "contain",
                 background: "#fff",
                 borderRadius: "8px",
-                padding: "8px",
+                padding: "10px",
               }}
               onError={() => setSchoolLogo("")}
             />
           ) : (
             <div
               style={{
-                width: "90px",
-                height: "90px",
+                width: "105px",
+                height: "105px",
                 border: "1px solid #383838",
                 borderRadius: "8px",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 color: "#d4ad61",
-                fontSize: "26px",
+                fontSize: "28px",
                 fontWeight: "bold",
               }}
             >
-              {(player.current_school || "C").substring(0, 2).toUpperCase()}
+              {school.school_name
+                .split(" ")
+                .slice(0, 2)
+                .map((word) => word[0])
+                .join("")
+                .toUpperCase()}
             </div>
           )}
 
           <div>
             <h1
               style={{
-                fontSize: "clamp(32px, 6vw, 54px)",
-                margin: "0 0 8px",
+                fontSize: "clamp(30px, 5vw, 48px)",
+                margin: "0 0 10px",
               }}
             >
-              {player.first_name} {player.last_name}
+              {school.school_name}
             </h1>
 
-            <p style={{ color: "#aaa", fontSize: "18px" }}>
-              {player.current_school}
-              {player.conference ? ` • ${player.conference}` : ""}
+            <p style={{ color: "#aaa", fontSize: "16px" }}>
+              {school.location || "Location not listed"}
             </p>
+
+            {school.conference && (
+              <p style={{ color: "#aaa", fontSize: "14px" }}>
+                {school.conference}
+              </p>
+            )}
           </div>
         </div>
-
-        {player.verification_status === "verified" && (
-          <p style={{ color: "#7bc99a", marginTop: "15px" }}>
-            ✓ VERIFIED PLAYER
-          </p>
-        )}
       </section>
 
-      <section style={{ marginBottom: "50px" }}>
-        <h2 style={{ fontSize: "21px", marginBottom: "20px" }}>
-          PLAYER INFORMATION
-        </h2>
-
+      {/* TRANSFER PORTAL SUMMARY */}
+      <section style={{ marginBottom: "40px" }}>
         <div
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+            ...cardStyle,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
             gap: "15px",
           }}
         >
-          {[
-            ["HEIGHT", player.height],
-            ["WEIGHT", player.weight],
-            ["ELIGIBILITY", player.eligibility_years],
-            ["GPA", player.gpa],
-          ].map(([label, value]) => (
-            <div key={label} style={cardStyle}>
-              <p style={labelStyle}>{label}</p>
-              <p style={valueStyle}>
-                {value !== null && value !== undefined && value !== ""
-                  ? value
-                  : "N/A"}
-              </p>
+          <div>
+            <p
+              style={{
+                color: "#d4ad61",
+                fontSize: "12px",
+                fontWeight: "bold",
+                letterSpacing: "2px",
+                marginBottom: "8px",
+              }}
+            >
+              KAVRICK TRANSFER PORTAL
+            </p>
+
+            <h2 style={{ fontSize: "23px", margin: 0 }}>
+              Transfer Portal Players
+            </h2>
+          </div>
+
+          <div style={{ textAlign: "right" }}>
+            <div
+              style={{
+                color: "#d4ad61",
+                fontSize: "34px",
+                fontWeight: "bold",
+              }}
+            >
+              {players.length}
             </div>
-          ))}
+
+            <p style={{ color: "#aaa", fontSize: "12px" }}>
+              Players listed
+            </p>
+          </div>
         </div>
       </section>
 
-      <section style={{ marginBottom: "50px" }}>
-        <h2 style={{ fontSize: "21px", marginBottom: "20px" }}>
-          SEASON STATISTICS
-        </h2>
+      {/* TRANSFER PORTAL PLAYER LIST */}
+      <section>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "22px",
+          }}
+        >
+          <h2 style={{ fontSize: "22px", margin: 0 }}>
+            PLAYERS IN THE PORTAL
+          </h2>
 
-        {stats.length === 0 ? (
+          <span style={{ color: "#aaa", fontSize: "13px" }}>
+            {players.length} players
+          </span>
+        </div>
+
+        {playerError && (
+          <p style={{ color: "#ff7777" }}>
+            {playerError}
+          </p>
+        )}
+
+        {!playerError && players.length === 0 && (
           <div style={cardStyle}>
-            <p style={{ color: "#aaa" }}>
-              No season statistics have been submitted yet.
+            <h3 style={{ marginTop: 0 }}>
+              No Players Currently Listed
+            </h3>
+
+            <p style={{ color: "#aaa", lineHeight: 1.6 }}>
+              There are currently no players from this school
+              listed in the Kavrick player directory.
             </p>
           </div>
-        ) : (
-          stats.map((seasonStats) => (
-            <div key={seasonStats.id} style={{ marginBottom: "35px" }}>
-              <h3
-                style={{
-                  color: "#d4ad61",
-                  fontSize: "19px",
-                  marginBottom: "18px",
-                }}
-              >
-                {seasonStats.season} SEASON
-              </h3>
-
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                  gap: "16px",
-                }}
-              >
-                {orderedSections.map((sectionTitle) => {
-                  const section = sections.find(
-                    (item) => item.title === sectionTitle
-                  );
-
-                  if (!section) return null;
-
-                  const populatedFields = section.fields.filter(
-                    ([, key]) =>
-                      seasonStats[key] !== null &&
-                      seasonStats[key] !== undefined
-                  );
-
-                  if (populatedFields.length === 0) return null;
-
-                  return (
-                    <div key={section.title} style={cardStyle}>
-                      <h4
-                        style={{
-                          color: "#d4ad61",
-                          fontSize: "13px",
-                          letterSpacing: "1px",
-                          marginBottom: "18px",
-                        }}
-                      >
-                        {section.title}
-                      </h4>
-
-                      {populatedFields.map(([label, key]) => (
-                        <div
-                          key={key}
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            gap: "12px",
-                            borderBottom: "1px solid #333",
-                            padding: "10px 0",
-                            fontSize: "13px",
-                          }}
-                        >
-                          <span style={{ color: "#aaa" }}>{label}</span>
-                          <strong>{seasonStats[key]}</strong>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <p
-                style={{
-                  color: "#888",
-                  fontSize: "12px",
-                  marginTop: "15px",
-                }}
-              >
-                Statistics verification status:{" "}
-                {seasonStats.verification_status || "Pending"}
-              </p>
-            </div>
-          ))
         )}
-      </section>
 
-      {error && (
-        <p style={{ color: "#ff9999", marginBottom: "20px" }}>
-          {error}
-        </p>
-      )}
-
-      {player.film_url && (
-        <section style={{ marginBottom: "45px" }}>
-          <a
-            href={player.film_url}
-            target="_blank"
-            rel="noopener noreferrer"
+        {!playerError && players.length > 0 && (
+          <div
             style={{
-              display: "inline-block",
-              background: "#d4ad61",
-              color: "#111",
-              padding: "15px 25px",
-              borderRadius: "5px",
-              textDecoration: "none",
-              fontWeight: "bold",
+              display: "grid",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(250px, 1fr))",
+              gap: "18px",
             }}
           >
-            WATCH HIGHLIGHT FILM →
-          </a>
-        </section>
-      )}
+            {players.map((player) => (
+              <Link
+                key={player.id}
+                href={`/players/${player.id}`}
+                style={{
+                  display: "block",
+                  color: "inherit",
+                  textDecoration: "none",
+                  background: "#171717",
+                  border: "1px solid #383838",
+                  borderRadius: "8px",
+                  padding: "22px",
+                  transition: "border-color 0.2s",
+                }}
+              >
+                <p
+                  style={{
+                    color: "#d4ad61",
+                    fontSize: "12px",
+                    fontWeight: "bold",
+                    letterSpacing: "1px",
+                  }}
+                >
+                  {player.division || school.division || "COLLEGE FOOTBALL"}
+                  {player.position ? ` • ${player.position}` : ""}
+                </p>
+
+                <h3
+                  style={{
+                    fontSize: "21px",
+                    margin: "14px 0 8px",
+                  }}
+                >
+                  {player.first_name} {player.last_name}
+                </h3>
+
+                <p
+                  style={{
+                    color: "#aaa",
+                    fontSize: "13px",
+                    marginBottom: "20px",
+                  }}
+                >
+                  {player.current_school}
+                </p>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "15px",
+                    fontSize: "13px",
+                  }}
+                >
+                  <div>
+                    <span style={{ color: "#888" }}>HEIGHT</span>
+                    <p style={{ marginTop: "5px" }}>
+                      {player.height || "N/A"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <span style={{ color: "#888" }}>WEIGHT</span>
+                    <p style={{ marginTop: "5px" }}>
+                      {player.weight || "N/A"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <span style={{ color: "#888" }}>GPA</span>
+                    <p style={{ marginTop: "5px" }}>
+                      {player.gpa ?? "N/A"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <span style={{ color: "#888" }}>ELIGIBILITY</span>
+                    <p style={{ marginTop: "5px" }}>
+                      {player.eligibility_years || "N/A"}
+                    </p>
+                  </div>
+                </div>
+
+                <p
+                  style={{
+                    marginTop: "22px",
+                    color: "#d4ad61",
+                    fontWeight: "bold",
+                    fontSize: "13px",
+                  }}
+                >
+                  VIEW PLAYER PROFILE →
+                </p>
+
+                {player.verification_status === "verified" && (
+                  <p
+                    style={{
+                      color: "#7bc99a",
+                      fontSize: "12px",
+                      marginTop: "12px",
+                    }}
+                  >
+                    ✓ VERIFIED PLAYER
+                  </p>
+                )}
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
 
       <footer
         style={{
           borderTop: "1px solid #333",
           paddingTop: "25px",
+          marginTop: "65px",
           color: "#777",
           fontSize: "12px",
         }}
