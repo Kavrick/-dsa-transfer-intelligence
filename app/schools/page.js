@@ -143,6 +143,7 @@ export default function SchoolsPage() {
             <img
               src={logo}
               alt={`${school.school_name} logo`}
+              referrerPolicy="no-referrer"
               style={{
                 width: "100%",
                 height: "100%",
