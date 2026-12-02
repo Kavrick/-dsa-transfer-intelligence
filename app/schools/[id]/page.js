@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
@@ -35,6 +35,14 @@ function getLogoSource(logoUrl) {
   }
 }
 
+const positionOrder = [
+  "QB", "RB", "FB", "WR", "TE",
+  "OL", "OT", "OG", "C",
+  "DL", "DE", "DT", "NT",
+  "LB", "DB", "CB", "S", "FS", "SS",
+  "K", "P", "LS"
+];
+
 export default function SchoolProfile() {
   const params = useParams();
   const schoolId = params.id;
@@ -54,7 +62,6 @@ export default function SchoolProfile() {
       setError("");
       setPlayerError("");
 
-      // Retrieve the school.
       const { data: schoolData, error: schoolFetchError } =
         await supabase
           .from("public_school_directory")
@@ -70,7 +77,6 @@ export default function SchoolProfile() {
 
       setSchool(schoolData);
 
-      // Retrieve the school's logo and all player records.
       const [logoResult, playerResult] = await Promise.all([
         supabase
           .from("school_logos")
@@ -82,7 +88,6 @@ export default function SchoolProfile() {
           .order("last_name", { ascending: true }),
       ]);
 
-      // Match the school logo, allowing common name variations.
       if (!logoResult.error && logoResult.data) {
         const schoolKey = normalizeSchoolName(
           schoolData.school_name
@@ -98,8 +103,6 @@ export default function SchoolProfile() {
         }
       }
 
-      // Every player in the directory is treated as a portal player.
-      // Only show players whose current school matches this school.
       if (playerResult.error) {
         setPlayerError("Could not retrieve this school's players.");
       } else {
@@ -121,16 +124,42 @@ export default function SchoolProfile() {
     loadSchoolProfile();
   }, [schoolId]);
 
+  const groupedPlayers = useMemo(() => {
+    const groups = {};
+
+    players.forEach((player) => {
+      const position = (player.position || "Other")
+        .trim()
+        .toUpperCase();
+
+      if (!groups[position]) {
+        groups[position] = [];
+      }
+
+      groups[position].push(player);
+    });
+
+    return Object.entries(groups).sort(([a], [b]) => {
+      const aIndex = positionOrder.indexOf(a);
+      const bIndex = positionOrder.indexOf(b);
+
+      const aOrder = aIndex === -1 ? 999 : aIndex;
+      const bOrder = bIndex === -1 ? 999 : bIndex;
+
+      if (aOrder !== bOrder) return aOrder - bOrder;
+
+      return a.localeCompare(b);
+    });
+  }, [players]);
+
   if (loading) {
     return (
-      <main
-        style={{
-          minHeight: "100vh",
-          background: "#0d0d0d",
-          color: "white",
-          padding: "80px 8%",
-        }}
-      >
+      <main style={{
+        minHeight: "100vh",
+        background: "#0d0d0d",
+        color: "white",
+        padding: "80px 8%",
+      }}>
         Loading school profile...
       </main>
     );
@@ -138,117 +167,89 @@ export default function SchoolProfile() {
 
   if (error || !school) {
     return (
-      <main
-        style={{
-          minHeight: "100vh",
-          background: "#0d0d0d",
-          color: "white",
-          padding: "80px 8%",
-        }}
-      >
+      <main style={{
+        minHeight: "100vh",
+        background: "#0d0d0d",
+        color: "white",
+        padding: "80px 8%",
+      }}>
         <p>{error || "School profile could not be found."}</p>
-
-        <Link
-          href="/schools"
-          style={{ color: "#d4ad61" }}
-        >
+        <Link href="/schools" style={{ color: "#d4ad61" }}>
           ← Back to School Directory
         </Link>
       </main>
     );
   }
 
-  const cardStyle = {
-    background: "#171717",
-    border: "1px solid #383838",
-    borderRadius: "8px",
-    padding: "22px",
-  };
-
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        background: "#0d0d0d",
-        color: "white",
-        padding: "35px 8% 80px",
-      }}
-    >
-      <nav
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "15px",
-          borderBottom: "1px solid #333",
-          paddingBottom: "22px",
-          marginBottom: "45px",
-        }}
-      >
-        <Link
-          href="/"
-          style={{
-            color: "white",
-            textDecoration: "none",
-            fontSize: "22px",
-            fontWeight: "bold",
-            letterSpacing: "2px",
-          }}
-        >
+    <main style={{
+      minHeight: "100vh",
+      background: "#0d0d0d",
+      color: "white",
+      padding: "35px 8% 80px",
+    }}>
+      <nav style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        flexWrap: "wrap",
+        gap: "15px",
+        borderBottom: "1px solid #333",
+        paddingBottom: "22px",
+        marginBottom: "45px",
+      }}>
+        <Link href="/" style={{
+          color: "white",
+          textDecoration: "none",
+          fontSize: "22px",
+          fontWeight: "bold",
+          letterSpacing: "2px",
+        }}>
           KAVRICK
-          <span
-            style={{
-              display: "block",
-              fontSize: "10px",
-              color: "#d4ad61",
-              letterSpacing: "3px",
-            }}
-          >
+          <span style={{
+            display: "block",
+            fontSize: "10px",
+            color: "#d4ad61",
+            letterSpacing: "3px",
+          }}>
             ATHLETE PARTNERS
           </span>
         </Link>
 
-        <Link
-          href="/schools"
-          style={{
-            color: "#d4ad61",
-            textDecoration: "none",
-            fontSize: "13px",
-            fontWeight: "bold",
-          }}
-        >
+        <Link href="/schools" style={{
+          color: "#d4ad61",
+          textDecoration: "none",
+          fontSize: "13px",
+          fontWeight: "bold",
+        }}>
           ← SCHOOL DIRECTORY
         </Link>
       </nav>
 
       {/* SCHOOL HEADER */}
-      <section style={{ marginBottom: "50px" }}>
-        <p
-          style={{
-            color: "#d4ad61",
-            fontSize: "12px",
-            fontWeight: "bold",
-            letterSpacing: "2px",
-          }}
-        >
+      <section style={{ marginBottom: "45px" }}>
+        <p style={{
+          color: "#d4ad61",
+          fontSize: "12px",
+          fontWeight: "bold",
+          letterSpacing: "2px",
+        }}>
           {school.division || "COLLEGE FOOTBALL"}
           {school.conference ? ` • ${school.conference}` : ""}
         </p>
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "22px",
-            flexWrap: "wrap",
-            marginTop: "18px",
-          }}
-        >
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "22px",
+          flexWrap: "wrap",
+          marginTop: "18px",
+        }}>
           {schoolLogo ? (
             <img
               src={schoolLogo}
               alt={`${school.school_name} logo`}
+              onError={() => setSchoolLogo("")}
               style={{
                 width: "105px",
                 height: "105px",
@@ -257,23 +258,20 @@ export default function SchoolProfile() {
                 borderRadius: "8px",
                 padding: "10px",
               }}
-              onError={() => setSchoolLogo("")}
             />
           ) : (
-            <div
-              style={{
-                width: "105px",
-                height: "105px",
-                border: "1px solid #383838",
-                borderRadius: "8px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#d4ad61",
-                fontSize: "28px",
-                fontWeight: "bold",
-              }}
-            >
+            <div style={{
+              width: "105px",
+              height: "105px",
+              border: "1px solid #383838",
+              borderRadius: "8px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "#d4ad61",
+              fontSize: "28px",
+              fontWeight: "bold",
+            }}>
               {school.school_name
                 .split(" ")
                 .slice(0, 2)
@@ -284,12 +282,10 @@ export default function SchoolProfile() {
           )}
 
           <div>
-            <h1
-              style={{
-                fontSize: "clamp(30px, 5vw, 48px)",
-                margin: "0 0 10px",
-              }}
-            >
+            <h1 style={{
+              fontSize: "clamp(30px, 5vw, 48px)",
+              margin: "0 0 10px",
+            }}>
               {school.school_name}
             </h1>
 
@@ -306,87 +302,62 @@ export default function SchoolProfile() {
         </div>
       </section>
 
-      {/* TRANSFER PORTAL SUMMARY */}
-      <section style={{ marginBottom: "40px" }}>
-        <div
-          style={{
-            ...cardStyle,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "15px",
-          }}
-        >
+      {/* PORTAL PLAYER DIRECTORY */}
+      <section>
+        <div style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "12px",
+          marginBottom: "30px",
+          padding: "20px",
+          background: "#171717",
+          border: "1px solid #383838",
+          borderRadius: "8px",
+        }}>
           <div>
-            <p
-              style={{
-                color: "#d4ad61",
-                fontSize: "12px",
-                fontWeight: "bold",
-                letterSpacing: "2px",
-                marginBottom: "8px",
-              }}
-            >
+            <p style={{
+              color: "#d4ad61",
+              fontSize: "12px",
+              fontWeight: "bold",
+              letterSpacing: "2px",
+              marginBottom: "7px",
+            }}>
               KAVRICK TRANSFER PORTAL
             </p>
 
-            <h2 style={{ fontSize: "23px", margin: 0 }}>
+            <h2 style={{ fontSize: "22px", margin: 0 }}>
               Transfer Portal Players
             </h2>
           </div>
 
           <div style={{ textAlign: "right" }}>
-            <div
-              style={{
-                color: "#d4ad61",
-                fontSize: "34px",
-                fontWeight: "bold",
-              }}
-            >
+            <div style={{
+              color: "#d4ad61",
+              fontSize: "32px",
+              fontWeight: "bold",
+            }}>
               {players.length}
             </div>
-
             <p style={{ color: "#aaa", fontSize: "12px" }}>
               Players listed
             </p>
           </div>
         </div>
-      </section>
-
-      {/* TRANSFER PORTAL PLAYER LIST */}
-      <section>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "12px",
-            marginBottom: "22px",
-          }}
-        >
-          <h2 style={{ fontSize: "22px", margin: 0 }}>
-            PLAYERS IN THE PORTAL
-          </h2>
-
-          <span style={{ color: "#aaa", fontSize: "13px" }}>
-            {players.length} players
-          </span>
-        </div>
 
         {playerError && (
-          <p style={{ color: "#ff7777" }}>
-            {playerError}
-          </p>
+          <p style={{ color: "#ff7777" }}>{playerError}</p>
         )}
 
         {!playerError && players.length === 0 && (
-          <div style={cardStyle}>
-            <h3 style={{ marginTop: 0 }}>
-              No Players Currently Listed
-            </h3>
-
+          <div style={{
+            background: "#171717",
+            border: "1px solid #383838",
+            borderRadius: "8px",
+            padding: "25px",
+          }}>
+            <h3>No Players Currently Listed</h3>
             <p style={{ color: "#aaa", lineHeight: 1.6 }}>
               There are currently no players from this school
               listed in the Kavrick player directory.
@@ -394,135 +365,93 @@ export default function SchoolProfile() {
           </div>
         )}
 
-        {!playerError && players.length > 0 && (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fit, minmax(250px, 1fr))",
-              gap: "18px",
-            }}
+        {!playerError && groupedPlayers.map(([position, positionPlayers]) => (
+          <section
+            key={position}
+            style={{ marginBottom: "32px" }}
           >
-            {players.map((player) => (
-              <Link
-                key={player.id}
-                href={`/players/${player.id}`}
-                style={{
-                  display: "block",
-                  color: "inherit",
-                  textDecoration: "none",
-                  background: "#171717",
-                  border: "1px solid #383838",
-                  borderRadius: "8px",
-                  padding: "22px",
-                  transition: "border-color 0.2s",
-                }}
-              >
-                <p
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              borderBottom: "1px solid #383838",
+              paddingBottom: "12px",
+              marginBottom: "15px",
+            }}>
+              <h3 style={{
+                color: "#d4ad61",
+                fontSize: "15px",
+                letterSpacing: "2px",
+                margin: 0,
+              }}>
+                {position === "Other" ? "POSITION NOT LISTED" : position}
+              </h3>
+
+              <span style={{
+                color: "#888",
+                fontSize: "12px",
+              }}>
+                {positionPlayers.length} players
+              </span>
+            </div>
+
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+              gap: "12px",
+            }}>
+              {positionPlayers.map((player) => (
+                <Link
+                  key={player.id}
+                  href={`/players/${player.id}`}
                   style={{
-                    color: "#d4ad61",
-                    fontSize: "12px",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "center",
+                    minHeight: "85px",
+                    padding: "17px 19px",
+                    background: "#171717",
+                    border: "1px solid #383838",
+                    borderRadius: "8px",
+                    color: "white",
+                    textDecoration: "none",
+                    transition: "border-color 0.2s ease",
+                  }}
+                >
+                  <span style={{
+                    fontSize: "17px",
                     fontWeight: "bold",
-                    letterSpacing: "1px",
-                  }}
-                >
-                  {player.division || school.division || "COLLEGE FOOTBALL"}
-                  {player.position ? ` • ${player.position}` : ""}
-                </p>
+                    marginBottom: "8px",
+                  }}>
+                    {player.first_name} {player.last_name}
+                  </span>
 
-                <h3
-                  style={{
-                    fontSize: "21px",
-                    margin: "14px 0 8px",
-                  }}
-                >
-                  {player.first_name} {player.last_name}
-                </h3>
-
-                <p
-                  style={{
+                  <span style={{
                     color: "#aaa",
                     fontSize: "13px",
-                    marginBottom: "20px",
-                  }}
-                >
-                  {player.current_school}
-                </p>
-
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "15px",
-                    fontSize: "13px",
-                  }}
-                >
-                  <div>
-                    <span style={{ color: "#888" }}>HEIGHT</span>
-                    <p style={{ marginTop: "5px" }}>
-                      {player.height || "N/A"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <span style={{ color: "#888" }}>WEIGHT</span>
-                    <p style={{ marginTop: "5px" }}>
-                      {player.weight || "N/A"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <span style={{ color: "#888" }}>GPA</span>
-                    <p style={{ marginTop: "5px" }}>
-                      {player.gpa ?? "N/A"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <span style={{ color: "#888" }}>ELIGIBILITY</span>
-                    <p style={{ marginTop: "5px" }}>
-                      {player.eligibility_years || "N/A"}
-                    </p>
-                  </div>
-                </div>
-
-                <p
-                  style={{
-                    marginTop: "22px",
-                    color: "#d4ad61",
-                    fontWeight: "bold",
-                    fontSize: "13px",
-                  }}
-                >
-                  VIEW PLAYER PROFILE →
-                </p>
-
-                {player.verification_status === "verified" && (
-                  <p
-                    style={{
-                      color: "#7bc99a",
-                      fontSize: "12px",
-                      marginTop: "12px",
-                    }}
-                  >
-                    ✓ VERIFIED PLAYER
-                  </p>
-                )}
-              </Link>
-            ))}
-          </div>
-        )}
+                  }}>
+                    {player.eligibility_years
+                      ? `${player.eligibility_years} ${
+                          Number(player.eligibility_years) === 1
+                            ? "Year"
+                            : "Years"
+                        } of Eligibility`
+                      : "Eligibility not listed"}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
       </section>
 
-      <footer
-        style={{
-          borderTop: "1px solid #333",
-          paddingTop: "25px",
-          marginTop: "65px",
-          color: "#777",
-          fontSize: "12px",
-        }}
-      >
+      <footer style={{
+        borderTop: "1px solid #333",
+        paddingTop: "25px",
+        marginTop: "65px",
+        color: "#777",
+        fontSize: "12px",
+      }}>
         © 2026 KAVRICK ATHLETE PARTNERS. ALL RIGHTS RESERVED.
       </footer>
     </main>
