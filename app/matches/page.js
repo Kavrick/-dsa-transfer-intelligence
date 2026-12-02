@@ -33,6 +33,35 @@ const statFields = {
   "Total punt yards": "punt_yards",
 };
 
+function normalizeSchoolName(name) {
+  return (name || "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+(college|university)$/i, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function getLogoUrl(originalLogo) {
+  if (!originalLogo) return "";
+
+  try {
+    const parsedUrl = new URL(originalLogo);
+
+    if (parsedUrl.hostname === "ncaa-api.henrygd.me") {
+      const slug = parsedUrl.pathname
+        .split("/")
+        .pop()
+        .replace(/\.svg$/i, "");
+
+      return `/api/logo?slug=${encodeURIComponent(slug)}`;
+    }
+
+    return originalLogo;
+  } catch {
+    return originalLogo;
+  }
+}
+
 function getStatValue(stat, stats) {
   if (!stats) return null;
 
@@ -103,6 +132,7 @@ function MatchesContent() {
 
   const [players, setPlayers] = useState([]);
   const [statsByPlayer, setStatsByPlayer] = useState({});
+  const [schoolLogos, setSchoolLogos] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -111,7 +141,7 @@ function MatchesContent() {
       setLoading(true);
       setError("");
 
-      const [playerResult, statsResult] = await Promise.all([
+      const [playerResult, statsResult, logoResult] = await Promise.all([
         supabase
           .from("public_player_directory")
           .select("*"),
@@ -120,6 +150,10 @@ function MatchesContent() {
           .from("public_player_stats")
           .select("*")
           .order("season", { ascending: false }),
+
+        supabase
+          .from("school_logos")
+          .select("school_name, logo_url, aliases"),
       ]);
 
       if (playerResult.error) {
@@ -142,8 +176,29 @@ function MatchesContent() {
         }
       }
 
+      // Build a logo lookup using school names and aliases.
+      const logoMap = {};
+
+      for (const logo of logoResult.data || []) {
+        const normalizedName = normalizeSchoolName(logo.school_name);
+
+        if (normalizedName) {
+          logoMap[normalizedName] = getLogoUrl(logo.logo_url);
+        }
+
+        // Also make logos available through any saved school aliases.
+        for (const alias of logo.aliases || []) {
+          const normalizedAlias = normalizeSchoolName(alias);
+
+          if (normalizedAlias) {
+            logoMap[normalizedAlias] = getLogoUrl(logo.logo_url);
+          }
+        }
+      }
+
       setPlayers(playerResult.data || []);
       setStatsByPlayer(latestStats);
+      setSchoolLogos(logoMap);
       setLoading(false);
     }
 
@@ -314,6 +369,18 @@ function MatchesContent() {
                   const playerStats = statsByPlayer[player.id];
                   const value = getStatValue(stat, playerStats);
 
+                  const schoolName = player.current_school || "";
+                  const schoolLogo =
+                    schoolLogos[normalizeSchoolName(schoolName)];
+
+                  const schoolInitials = schoolName
+                    .replace(/\s+(College|University)$/i, "")
+                    .split(" ")
+                    .slice(0, 2)
+                    .map((word) => word[0])
+                    .join("")
+                    .toUpperCase();
+
                   return (
                     <Link
                       key={player.id}
@@ -325,6 +392,8 @@ function MatchesContent() {
                         border: "1px solid #383838",
                         borderRadius: "8px",
                         padding: "22px",
+                        display: "block",
+                        transition: "border-color 0.2s ease",
                       }}
                     >
                       <p
@@ -340,18 +409,78 @@ function MatchesContent() {
                         {player.position}
                       </p>
 
-                      <h3
+                      <div
                         style={{
-                          fontSize: "22px",
-                          margin: "12px 0 5px",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "14px",
+                          marginTop: "15px",
+                          minWidth: 0,
                         }}
                       >
-                        {player.first_name} {player.last_name}
-                      </h3>
+                        <div
+                          style={{
+                            width: "58px",
+                            height: "58px",
+                            flexShrink: 0,
+                            background: "#fff",
+                            border: "1px solid #444",
+                            borderRadius: "7px",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            overflow: "hidden",
+                            position: "relative",
+                            color: "#171717",
+                            fontSize: "17px",
+                            fontWeight: "bold",
+                          }}
+                        >
+                          {schoolInitials || "CF"}
 
-                      <p style={{ color: "#aaa" }}>
-                        {player.current_school || "School not listed"}
-                      </p>
+                          {schoolLogo && (
+                            <img
+                              src={schoolLogo}
+                              alt={`${schoolName} logo`}
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "contain",
+                                padding: "5px",
+                                boxSizing: "border-box",
+                                background: "#fff",
+                              }}
+                              onError={(event) => {
+                                event.currentTarget.style.display = "none";
+                              }}
+                            />
+                          )}
+                        </div>
+
+                        <div style={{ minWidth: 0 }}>
+                          <h3
+                            style={{
+                              fontSize: "21px",
+                              margin: "0 0 5px",
+                            }}
+                          >
+                            {player.first_name} {player.last_name}
+                          </h3>
+
+                          <p
+                            style={{
+                              color: "#aaa",
+                              fontSize: "13px",
+                              margin: 0,
+                              overflowWrap: "anywhere",
+                            }}
+                          >
+                            {schoolName || "School not listed"}
+                          </p>
+                        </div>
+                      </div>
 
                       <div
                         style={{
